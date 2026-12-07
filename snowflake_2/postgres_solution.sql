@@ -1,3 +1,6 @@
+-- A loop is possible only as a data-driven one: d1 dates have no fixed step (mostly Thursdays,
+-- with exceptions and gaps) and timestamps are arbitrary, so both come from VALUES;
+-- the 3rd parameter is always the previous d1, so it is derived with LAG.
 CREATE OR REPLACE PROCEDURE run_test_2_batch()
 LANGUAGE plpgsql
 AS $$
@@ -5,10 +8,7 @@ DECLARE
     r RECORD;
 BEGIN
     FOR r IN
-        SELECT
-            d1::date                                                AS d1,
-            ts::timestamp                                           AS ts,
-            LAG(d1::date, 1, DATE '2025-01-28') OVER (ORDER BY d1::date) AS d2
+        SELECT d1, ts, LAG(d1, 1, '2025-01-28') OVER (ORDER BY d1) AS d2
         FROM (VALUES
             ('2025-02-06', '2025-02-12 09:38:25.999982000'),
             ('2025-02-14', '2025-02-14 16:17:14.095384000'),
@@ -31,9 +31,9 @@ BEGIN
             ('2025-06-26', '2025-07-03 09:15:38.292950000'),
             ('2025-07-03', '2025-07-07 10:53:30.915895000')
         ) AS t(d1, ts)
-        ORDER BY d1::date
+        ORDER BY d1
     LOOP
-        CALL test_2(r.d1, r.ts, r.d2);
+        EXECUTE format('CALL test_2(%L, %L, %L)', r.d1, r.ts, r.d2);
     END LOOP;
 END;
 $$;

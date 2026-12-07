@@ -1,15 +1,19 @@
+-- A loop is possible only as a data-driven one: d1 dates have no fixed step (mostly Thursdays,
+-- with exceptions and gaps) and timestamps are arbitrary, so both come from VALUES;
+-- the 3rd parameter is always the previous d1, so it is derived with LAG.
 CREATE OR REPLACE PROCEDURE run_test_2_batch()
 RETURNS VARCHAR
 LANGUAGE SQL
 AS
 $$
 DECLARE
+    v_d1 VARCHAR;
+    v_ts VARCHAR;
+    v_d2 VARCHAR;
     c1 CURSOR FOR
-        SELECT
-            TO_DATE(column1)                                           AS d1,
-            TO_TIMESTAMP_NTZ(column2)                                  AS ts,
-            LAG(TO_DATE(column1), 1, DATE '2025-01-28')
-                OVER (ORDER BY TO_DATE(column1))                       AS d2
+        SELECT column1 AS d1,
+               column2 AS ts,
+               LAG(column1, 1, '2025-01-28') OVER (ORDER BY column1) AS d2
         FROM VALUES
             ('2025-02-06', '2025-02-12 09:38:25.999982000'),
             ('2025-02-14', '2025-02-14 16:17:14.095384000'),
@@ -34,7 +38,10 @@ DECLARE
         ORDER BY d1;
 BEGIN
     FOR r IN c1 DO
-        CALL test_2(:r.d1, :r.ts, :r.d2);
+        v_d1 := r.D1;
+        v_ts := r.TS;
+        v_d2 := r.D2;
+        CALL test_2(:v_d1, :v_ts, :v_d2);
     END FOR;
     RETURN 'OK';
 END;
